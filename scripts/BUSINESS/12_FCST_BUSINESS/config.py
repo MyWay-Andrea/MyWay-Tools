@@ -79,6 +79,22 @@ def carica_nomi_venditori() -> list[str]:
     return nomi
 
 
+def carica_mappa_nomi_venditori() -> dict[str, str]:
+    """Riconduce nomi e alias del catalogo allo stesso proprietario FCST."""
+    dati = json.loads(CATALOGO_VENDITORI.read_text(encoding="utf-8"))
+    mappa = {}
+    for venditore in dati["venditori"]:
+        nome = str(venditore["nome_crm"]).strip()
+        for alias in [nome, *venditore.get("alias_cb", [])]:
+            chiave = " ".join(str(alias).split()).casefold()
+            if not chiave:
+                continue
+            if chiave in mappa and mappa[chiave] != nome:
+                raise ValueError(f"Alias venditore ambiguo nel catalogo: {alias!r}")
+            mappa[chiave] = nome
+    return mappa
+
+
 def _client_graph():
     global _GRAPH_CLIENT
     if _GRAPH_CLIENT is None:

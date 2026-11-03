@@ -29,6 +29,7 @@ from crea_report import (
     trova_colonna,
     trova_colonna_stato,
     venditori_presenti,
+    normalizza_nomi_venditori,
 )
 
 init(autoreset=True)
@@ -72,10 +73,7 @@ def filtra_per_venditori_presenti(df: pd.DataFrame, col_venditore: str, venditor
 
     venditori_normalizzati = {str(venditore).strip().upper() for venditore in venditori}
     return df[
-        df[col_venditore]
-        .astype(str)
-        .str.strip()
-        .str.upper()
+        normalizza_nomi_venditori(df[col_venditore])
         .isin(venditori_normalizzati)
     ].copy()
 

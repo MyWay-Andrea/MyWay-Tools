@@ -8,6 +8,7 @@ from config import(
     MESI_IT,
     trova_periodo_gara,
     carica_nomi_venditori,
+    carica_mappa_nomi_venditori,
 
 )
 import pandas as pd
@@ -41,15 +42,18 @@ def trova_colonna(df: pd.DataFrame, *parole_chiave: str) -> str:
 def normalizza_serie_testo(serie: pd.Series) -> pd.Series:
     return serie.astype(str).str.strip().str.lower()
 
+def normalizza_nomi_venditori(serie: pd.Series) -> pd.Series:
+    mappa = carica_mappa_nomi_venditori()
+    chiavi = serie.astype("string").str.split().str.join(" ").str.casefold()
+    return chiavi.map(mappa).fillna("").str.upper()
+
+
 def filtra_per_venditore(df: pd.DataFrame, col_venditore: str, venditore: str) -> pd.DataFrame:
     if col_venditore not in df.columns:
         return df.iloc[0:0].copy()
 
     return df[
-        df[col_venditore]
-        .astype(str)
-        .str.strip()
-        .str.upper()
+        normalizza_nomi_venditori(df[col_venditore])
         .eq(venditore.upper())
     ].copy()
 
@@ -243,10 +247,7 @@ def venditori_presenti(*dataframes: tuple[pd.DataFrame, str]) -> list[str]:
             continue
 
         valori = (
-            df[colonna]
-            .dropna()
-            .astype(str)
-            .str.strip()
+            normalizza_nomi_venditori(df[colonna])
         )
         venditori_nei_dati.update(
             valore.upper()
@@ -254,8 +255,8 @@ def venditori_presenti(*dataframes: tuple[pd.DataFrame, str]) -> list[str]:
             if valore and valore.lower() != "nan"
         )
 
-    # Il catalogo JSON e' la fonte autorevole: valori presenti nei dati ma non
-    # configurati come nome_crm non devono comparire nel cruscotto.
+    # Il catalogo JSON e' la fonte autorevole: nomi e alias confluiscono nel
+    # nome_crm canonico; i proprietari sconosciuti rimangono esclusi.
     venditori_catalogo = carica_nomi_venditori()
     return sorted(
         (
