@@ -102,7 +102,7 @@ TIP_SERVIZIO_MAP = {
     "25": "RATA TEL DATI",
     "26": "SOL TEL DATI",
     "27": "NOLEGGIO OP.",
-    "28": "ENEGERGIA"
+    "28": "ENERGIA"
 }
 
 CONVERSIONE_NOMI = {

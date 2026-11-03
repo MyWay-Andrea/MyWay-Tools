@@ -10,6 +10,7 @@ import requests
 
 from config import (
     FCST_EMAIL_DESTINATARI,
+    FCST_EMAIL_DESTINATARI_RAFFAELE,
     GRAPH_CLIENT_ID,
     GRAPH_CLIENT_SECRET,
     GRAPH_SENDER_EMAIL,
@@ -79,6 +80,8 @@ def _corpo_semplice(
     target: float,
     valore_missing: float,
     totale_opportunita: float,
+    nome_destinatario: str,
+    allega_file: bool,
 ) -> str:
     righe_mesi = "".join(
         f'<tr><td style="padding:7px 0;color:#667085;font-size:13px;">{escape(mese.upper())}</td>'
@@ -112,6 +115,14 @@ def _corpo_semplice(
             f'</tr></table></td></tr>'
         )
 
+    introduzione = (
+        f"in allegato troverai il file avanzamento gara relativo al trimestre "
+        f"<strong>{escape(periodo)} {anno_breve}</strong>.<br>"
+        if allega_file
+        else f"di seguito trovi il riepilogo dell'avanzamento gara relativo al trimestre "
+             f"<strong>{escape(periodo)} {anno_breve}</strong>.<br>"
+    )
+
     return f"""<!doctype html>
     <html><body style="margin:0;padding:0;background-color:#f4f5f7;">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f4f5f7;">
@@ -122,7 +133,7 @@ def _corpo_semplice(
             <div style="font-size:13px;line-height:20px;color:#667085;padding-top:5px;">{escape(periodo)} {anno_breve}</div>
           </td></tr>
           <tr><td style="padding:25px 30px 8px;font-size:14px;line-height:22px;color:#344054;">
-            Ciao Giorgio,<br><br>in allegato troverai il file avanzamento gara relativo al trimestre <strong>{escape(periodo)} {anno_breve}</strong>.<br>Di seguito il riepilogo dei valori.
+            Ciao {escape(nome_destinatario)},<br><br>{introduzione}Di seguito il riepilogo dei valori.
           </td></tr>
           <tr><td style="padding:10px 30px 28px;">
             <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
@@ -157,16 +168,23 @@ def invia_avanzamento_gara(
     totale_opportunita: float,
     destinatari: list[str] | None = None,
     nome_file: str = "FCST_G.MANDELLI.xlsx",
+    nome_file_allegato: str = "FCST_AVANZAMENTO.xlsx",
+    nome_destinatario: str = "Giorgio",
+    allega_file: bool = True,
+    prefisso_oggetto: str = "",
+    data_riferimento: datetime | None = None,
 ) -> None:
     destinatari_effettivi = destinatari or FCST_EMAIL_DESTINATARI
     _verifica_configurazione(destinatari_effettivi)
-    if len(contenuto_file) >= DIMENSIONE_MASSIMA_ALLEGATO:
+    if allega_file and len(contenuto_file) >= DIMENSIONE_MASSIMA_ALLEGATO:
         raise ValueError("Il report FCST supera il limite di 3 MB per l'allegato diretto")
 
-    oggi = datetime.today()
-    oggetto = f"AVANZAMENTO GARA - {_data_estesa(oggi)}"
-    nome_base = Path(nome_file).stem
-    nome_allegato = f"{nome_base}_{oggi:%m%d_%H%M}.xlsx"
+    oggi = data_riferimento or datetime.today()
+    oggetto_base = f"AVANZAMENTO GARA - {_data_estesa(oggi)}"
+    oggetto = f"{prefisso_oggetto.strip()} | {oggetto_base}" if prefisso_oggetto.strip() else oggetto_base
+    percorso_allegato = Path(nome_file_allegato)
+    estensione_allegato = percorso_allegato.suffix or ".xlsx"
+    nome_allegato = f"{percorso_allegato.stem}_{oggi:%Y%m%d}{estensione_allegato}"
     anno_breve = str(oggi.year)[-2:]
     actual = sum(actual_mesi.values())
     ordini_rilasciati = da_inserire + in_attivazione
@@ -248,7 +266,17 @@ def invia_avanzamento_gara(
         target=target,
         valore_missing=valore_missing,
         totale_opportunita=totale_opportunita,
+        nome_destinatario=nome_destinatario,
+        allega_file=allega_file,
     )
+    allegati = []
+    if allega_file:
+        allegati.append({
+            "@odata.type": "#microsoft.graph.fileAttachment",
+            "name": nome_allegato,
+            "contentType": CONTENT_TYPE_XLSX,
+            "contentBytes": base64.b64encode(contenuto_file).decode("ascii"),
+        })
     payload = {
         "message": {
             "subject": oggetto,
@@ -257,12 +285,7 @@ def invia_avanzamento_gara(
                 {"emailAddress": {"address": indirizzo}}
                 for indirizzo in destinatari_effettivi
             ],
-            "attachments": [{
-                "@odata.type": "#microsoft.graph.fileAttachment",
-                "name": nome_allegato,
-                "contentType": CONTENT_TYPE_XLSX,
-                "contentBytes": base64.b64encode(contenuto_file).decode("ascii"),
-            }],
+            "attachments": allegati,
         },
         "saveToSentItems": True,
     }
@@ -278,3 +301,66 @@ def invia_avanzamento_gara(
     )
     risposta.raise_for_status()
     print(f"Email FCST inviata a: {', '.join(destinatari_effettivi)}")
+
+
+def invia_email_programmate(
+    contenuto_file: bytes,
+    *,
+    periodo: str,
+    actual_mesi: dict[str, float],
+    da_inserire: float,
+    in_attivazione: float,
+    target: float,
+    totale_opportunita: float,
+    nome_file: str,
+    destinatario_test: str | None = None,
+) -> None:
+    """Invia le email previste per il giorno corrente o tutte le varianti in test."""
+    oggi = datetime.today()
+    parametri_comuni = {
+        "periodo": periodo,
+        "actual_mesi": actual_mesi,
+        "da_inserire": da_inserire,
+        "in_attivazione": in_attivazione,
+        "target": target,
+        "totale_opportunita": totale_opportunita,
+        "nome_file": nome_file,
+        "data_riferimento": oggi,
+    }
+
+    invii = [{
+        "destinatari": FCST_EMAIL_DESTINATARI,
+        "nome_destinatario": "Giorgio",
+        "allega_file": True,
+        "prefisso_oggetto": "",
+        "descrizione": "giornaliera Giorgio con allegato",
+    }]
+    if oggi.weekday() == 1 or destinatario_test:
+        invii.append({
+            "destinatari": FCST_EMAIL_DESTINATARI_RAFFAELE,
+            "nome_destinatario": "Raffaele",
+            "allega_file": True,
+            "prefisso_oggetto": "STRETTAMENTE RISERVATO",
+            "descrizione": "Raffaele martedì con allegato",
+        })
+    if oggi.weekday() == 4 or destinatario_test:
+        invii.append({
+            "destinatari": FCST_EMAIL_DESTINATARI_RAFFAELE,
+            "nome_destinatario": "Raffaele",
+            "allega_file": False,
+            "prefisso_oggetto": "STRETTAMENTE RISERVATO",
+            "descrizione": "Raffaele venerdì senza allegato",
+        })
+
+    for invio in invii:
+        if destinatario_test:
+            invio["destinatari"] = [destinatario_test]
+            print(f"[TEST] Invio variante: {invio['descrizione']} -> {destinatario_test}")
+        invia_avanzamento_gara(
+            contenuto_file,
+            **parametri_comuni,
+            destinatari=invio["destinatari"],
+            nome_destinatario=invio["nome_destinatario"],
+            allega_file=invio["allega_file"],
+            prefisso_oggetto=invio["prefisso_oggetto"],
+        )

@@ -435,6 +435,13 @@ saltati, che gli script possono emettere con exit 0. Gli script restano invariat
 **Interrompi workflow** termina solo l'albero di processi appartenente al lancio:
 su Windows viene usato un Job Object assegnato prima di riprendere il processo.
 
+Per Cruscotto giornaliero il controllo RAW richiede cinque report AVANZAMENTI
+con `_PEZZI` nel nome, quattro con `_PUNTI` e `commissionali.xlsx`.
+Commissionali è presente solo fra le piste PEZZI; le altre piste sono Mobile,
+Wireline, Upselling ed Energy. Il controllo ignora i file temporanei Excel e
+segnala gruppi incompleti, file in eccesso e marcatori mancanti o ambigui.
+La verifica delle piste e dei contenuti Excel rimane nello script operativo.
+
 ### Architettura e verifiche
 
 * `operational_preferences.py`: preferiti e JSON atomico.

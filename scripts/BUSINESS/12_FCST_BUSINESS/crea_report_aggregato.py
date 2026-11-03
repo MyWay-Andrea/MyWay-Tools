@@ -16,7 +16,7 @@ from config import (
     trova_periodo_gara,
 )
 from elabora_fcst import main as elabora_fcst_main
-from invia_email import invia_avanzamento_gara
+from invia_email import invia_email_programmate
 from crea_report import (
     conta_per_mese,
     crea_fogli_report,
@@ -456,7 +456,13 @@ def formatta_foglio_fcst(path_file) -> None:
     formatta_fcst(path_file)
 
 
-def main(df_gara: pd.DataFrame, df_oppo: pd.DataFrame, df_appu: pd.DataFrame) -> list:
+def main(
+    df_gara: pd.DataFrame,
+    df_oppo: pd.DataFrame,
+    df_appu: pd.DataFrame,
+    *,
+    destinatario_test: str | None = None,
+) -> list:
     print("\n === Creazione report aggregati FCST ===")
 
     col_venditore_gara = trova_colonna(df_gara, "proprietario", "ordine")
@@ -526,14 +532,17 @@ def main(df_gara: pd.DataFrame, df_oppo: pd.DataFrame, df_appu: pd.DataFrame) ->
                 "totale_opportunita": float(totale["TOT OPPS CRM"]),
                 "nome_file": nome_file,
             }
-        try:
-            caricato = carica_report_venditore(venditore, nome_file, contenuto)
-        except (KeyError, ValueError) as errore:
-            print(f"[{Fore.RED}ATTENZIONE{Fore.RESET}] salto report {venditore}: {errore}")
-            continue
+        if destinatario_test:
+            print(f"[TEST] Caricamento SharePoint saltato: {nome_file}")
+        else:
+            try:
+                caricato = carica_report_venditore(venditore, nome_file, contenuto)
+            except (KeyError, ValueError) as errore:
+                print(f"[{Fore.RED}ATTENZIONE{Fore.RESET}] salto report {venditore}: {errore}")
+                continue
 
-        file_creati.append(caricato)
-        print(Fore.GREEN + "OK " + Fore.RESET + nome_file)
+            file_creati.append(caricato)
+            print(Fore.GREEN + "OK " + Fore.RESET + nome_file)
 
     if email_report is None:
         raise RuntimeError("Report aggregato G.MANDELLI non creato: email FCST non inviata")
@@ -542,7 +551,7 @@ def main(df_gara: pd.DataFrame, df_oppo: pd.DataFrame, df_appu: pd.DataFrame) ->
     if target_gara is None:
         raise RuntimeError("TARGET_GARA non configurato in config.py")
 
-    invia_avanzamento_gara(
+    invia_email_programmate(
         email_report["contenuto"],
         periodo=email_report["periodo"],
         actual_mesi=email_report["actual_mesi"],
@@ -551,6 +560,7 @@ def main(df_gara: pd.DataFrame, df_oppo: pd.DataFrame, df_appu: pd.DataFrame) ->
         target=float(target_gara),
         totale_opportunita=email_report["totale_opportunita"],
         nome_file=email_report["nome_file"],
+        destinatario_test=destinatario_test,
     )
 
     print(f"\nFile creati: {len(file_creati)}")
@@ -560,8 +570,17 @@ def main(df_gara: pd.DataFrame, df_oppo: pd.DataFrame, df_appu: pd.DataFrame) ->
 
 
 if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Genera e invia il report FCST Business")
+    parser.add_argument(
+        "--test-email",
+        metavar="INDIRIZZO",
+        help="invia tutte le varianti solo all'indirizzo indicato e non carica su SharePoint",
+    )
+    args = parser.parse_args()
     file_gara = trova_file(PATH_INPUT_PARQUET, "gara")
     file_opportunita = trova_file(PATH_INPUT_PARQUET, "opportunita")
     file_appuntamenti = trova_file(PATH_INPUT_PARQUET, "appuntamenti")
     df_gara, df_oppo, df_appu = elabora_fcst_main(file_gara, file_opportunita, file_appuntamenti)
-    main(df_gara, df_oppo, df_appu)
+    main(df_gara, df_oppo, df_appu, destinatario_test=args.test_email)

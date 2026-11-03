@@ -23,6 +23,29 @@ SUFFISSO_COLONNA_GIACENZA = "GIAC."
 INTESTAZIONE_TOTALE_GIACENZA = "TOT. GIAC."
 INTESTAZIONE_TOTALE_VALORE = "TOT. VAL."
 PATH_OUTPUT_TEST = Path.home() / "Downloads"
+PATH_OUTPUT_PRODUZIONE = (
+    Path.home()
+    / "My Way S.r.l"
+    / "00_SCAMBIO DOCUMENTI - 00_SCAMBIO DOCUMENTI"
+    / "01_CONSUMER"
+    / "02_TRACCIAMENTO"
+    / "GIACENZA SMARTPHONE"
+)
+
+NOMI_MESI = (
+    "GENNAIO",
+    "FEBBRAIO",
+    "MARZO",
+    "APRILE",
+    "MAGGIO",
+    "GIUGNO",
+    "LUGLIO",
+    "AGOSTO",
+    "SETTEMBRE",
+    "OTTOBRE",
+    "NOVEMBRE",
+    "DICEMBRE",
+)
 
 SHAREPOINT_GRAPH_CLIENT_ID = os.getenv("SHAREPOINT_GRAPH_CLIENT_ID", "").strip()
 SHAREPOINT_GRAPH_TENANT_ID = os.getenv("SHAREPOINT_GRAPH_TENANT_ID", "").strip()
@@ -37,7 +60,7 @@ SHAREPOINT_RAW_FOLDER = os.getenv(
     "SHAREPOINT_RAW_FOLDER", "MyWay Tools/SCRIPT/00_RAW_FILE"
 ).strip(" /")
 
-GIACENZE_TEST_RUN = os.getenv("GIACENZE_TEST_RUN", "true").strip().casefold()
+GIACENZE_TEST_RUN = os.getenv("GIACENZE_TEST_RUN", "false").strip().casefold()
 if GIACENZE_TEST_RUN not in {"true", "false"}:
     raise ValueError("GIACENZE_TEST_RUN deve essere 'true' oppure 'false'")
 GIACENZE_TEST_RUN = GIACENZE_TEST_RUN == "true"

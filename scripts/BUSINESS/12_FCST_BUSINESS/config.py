@@ -32,6 +32,13 @@ FCST_EMAIL_DESTINATARI = [
     ).split(";")
     if indirizzo.strip()
 ]
+FCST_EMAIL_DESTINATARI_RAFFAELE = [
+    indirizzo.strip()
+    for indirizzo in os.getenv(
+        "FCST_EMAIL_DESTINATARI_RAFFAELE", "raffaele.daddato@fastweb.it"
+    ).split(";")
+    if indirizzo.strip()
+]
 
 RICERCA_FILES = ["gara", "opportunita", "appuntamenti"]
 PERIODO_GARE = {

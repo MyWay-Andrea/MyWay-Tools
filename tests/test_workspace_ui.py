@@ -50,6 +50,18 @@ class WorkspaceTests(unittest.TestCase):
         self.detail = self.window.hub.detail
         self.wait_until(lambda: not self.window.status_service.scanning)
 
+    def test_daily_dashboard_uses_updated_requirements(self):
+        activity = next(a for a in self.window.activities
+                        if a.activity_id == "cruscotto_giornaliero")
+        self.assertIsNotNone(activity.requirements_validator)
+        self.assertIn("commissionali.xlsx", activity.requirements_summary)
+        for kind, count in (("PEZZI", 5), ("PUNTI", 4)):
+            for index in range(count):
+                (self.raw / f"AVANZAMENTI_{index}_{kind}.xlsx").touch()
+        self.assertFalse(activity.evaluate_requirements()[0])
+        (self.raw / "commissionali.xlsx").touch()
+        self.assertTrue(activity.evaluate_requirements()[0])
+
     def tearDown(self):
         from operations_views import AsyncQuery
         # Release SQLite readers before deleting the temporary profile on Windows.
@@ -325,15 +337,16 @@ class WorkspaceTests(unittest.TestCase):
             self.assertTrue(self.detail.action.isEnabled())
 
     def test_raw_counts_and_inline_upload(self):
-        activity = next(a for a in self.window.activities if a.expected_count == 10)
+        activity = next(a for a in self.window.activities if a.activity_id == "cruscotto_giornaliero")
         self.detail.set_activity(activity)
         self.assertFalse(activity.readiness()[0])
-        for i in range(9):
-            (self.raw / f"AVANZAMENTI_{i}.xlsx").write_bytes(b"test input")
+        for kind, count in (("PEZZI", 5), ("PUNTI", 4)):
+            for i in range(count):
+                (self.raw / f"AVANZAMENTI_{i}_{kind}.xlsx").write_bytes(b"test input")
         self.window.status_service.refresh()
         self.wait_until(lambda: not self.window.status_service.scanning)
-        self.assertIn("9/10", self.detail.status.text())
-        source = self.root / "AVANZAMENTI_9.xlsx"
+        self.assertIn("commissionali.xlsx: 0/1", self.detail.status.text())
+        source = self.root / "commissionali.xlsx"
         source.write_bytes(b"test input")
         with patch.object(QFileDialog, "getOpenFileNames", return_value=([str(source)], "")):
             self.detail.action.click()
@@ -341,7 +354,7 @@ class WorkspaceTests(unittest.TestCase):
         self.wait_until(lambda: activity.readiness()[0])
         self.assertTrue(activity.readiness()[0])
         self.assertEqual(self.detail.action.text(), "Esegui attività")
-        (self.raw / "AVANZAMENTI_extra.xlsx").write_bytes(b"test input")
+        (self.raw / "AVANZAMENTI_extra_PUNTI.xlsx").write_bytes(b"test input")
         self.window.status_service.refresh()
         self.wait_until(lambda: not self.window.status_service.scanning)
         self.assertFalse(activity.readiness()[0])
@@ -473,7 +486,7 @@ class WorkspaceTests(unittest.TestCase):
                 self.window.grab().save(str(Path(output) / f"workspace-{width}x{height}.png"))
         self.window.resize(1280, 800)
         self.window.hub.splitter.setSizes([360, 688])
-        self.window.hub.select_activity(next(a for a in self.window.activities if a.expected_count == 10))
+        self.window.hub.select_activity(next(a for a in self.window.activities if a.activity_id == "cruscotto_giornaliero"))
         self.window.terminal.set_collapsed(False)
         self.window.splitter.setSizes([400, 396])
         self.app.processEvents()
